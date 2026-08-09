@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>テキストツール — 文字数カウント & 全角半角変換</title>
+<style>
+  :root {
+    --bg: #10131a;
+    --panel: #191d27;
+    --panel-2: #212633;
+    --line: #2c3342;
+    --ink: #e7ebf3;
+    --muted: #8b93a7;
+    --accent: #5b8cff;
+    --accent-soft: #223054;
+    --good: #4bd4a0;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; }
+  header { margin-bottom: 28px; }
+  h1 {
+    font-size: 20px;
+    letter-spacing: .02em;
+    margin: 0 0 4px;
+    font-weight: 650;
+  }
+  .sub { color: var(--muted); font-size: 13px; margin: 0; }
+  .sub b { color: var(--good); font-weight: 600; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  label.field-label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 160px;
+    resize: vertical;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+
+  /* ---- count stats ---- */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .stat {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat .num {
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: -.01em;
+  }
+  .stat .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ---- converter ---- */
+  .conv-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 14px; gap: 12px; flex-wrap: wrap;
+  }
+  .conv-head h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  .types {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+    transition: all .12s;
+  }
+  .chip input { display: none; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: #cddaff; }
+  .chip:hover { border-color: var(--accent); }
+  .type-actions { display: flex; gap: 8px; margin-bottom: 16px; }
+  .link-btn {
+    background: none; border: none; color: var(--muted);
+    font-size: 12px; cursor: pointer; padding: 0; text-decoration: underline;
+  }
+  .link-btn:hover { color: var(--ink); }
+
+  .out-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  }
+  @media (max-width: 640px) { .out-grid { grid-template-columns: 1fr; } }
+  .out-box { display: flex; flex-direction: column; }
+  .out-top {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+  }
+  .out-top .t { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+  .copy {
+    background: none; border: 1px solid var(--line); color: var(--muted);
+    border-radius: 7px; padding: 3px 10px; font-size: 12px; cursor: pointer;
+  }
+  .copy:hover { border-color: var(--accent); color: var(--ink); }
+  .copy.done { color: var(--good); border-color: var(--good); }
+  .result {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px; font-family: var(--mono); font-size: 14px; line-height: 1.7;
+    white-space: pre-wrap; word-break: break-all; min-height: 60px; color: var(--ink);
+  }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 40px; }
+  footer b { color: var(--good); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>テキストツール</h1>
+    <p class="sub">文字数カウント と 全角半角変換。<b>すべてブラウザ内で処理</b>され、外部へは送信されません。</p>
+  </header>
+
+  <!-- INPUT + COUNT -->
+  <div class="card">
+    <label class="field-label" for="src">入力テキスト</label>
+    <textarea id="src" placeholder="ここに文章を入力・貼り付けすると、文字数がリアルタイムで表示されます。"></textarea>
+    <div class="stats" id="stats">
+      <div class="stat"><div class="num" id="cAll">0</div><div class="lbl">文字数（全体）</div></div>
+      <div class="stat"><div class="num" id="cNoSpace">0</div><div class="lbl">空白・改行を除く</div></div>
+      <div class="stat"><div class="num" id="cNoNL">0</div><div class="lbl">改行を除く</div></div>
+      <div class="stat"><div class="num" id="cLines">0</div><div class="lbl">行数</div></div>
+      <div class="stat"><div class="num" id="cWords">0</div><div class="lbl">単語数</div></div>
+      <div class="stat"><div class="num" id="cBytes">0</div><div class="lbl">バイト数 (UTF-8)</div></div>
+    </div>
+  </div>
+
+  <!-- CONVERTER -->
+  <div class="card">
+    <div class="conv-head">
+      <h2>全角半角 変換</h2>
+    </div>
+    <label class="field-label">変換する文字の種類</label>
+    <div class="types" id="types">
+      <label class="chip on"><input type="checkbox" value="digit" checked>数字</label>
+      <label class="chip on"><input type="checkbox" value="alpha" checked>英字</label>
+      <label class="chip on"><input type="checkbox" value="kana" checked>カナ</label>
+      <label class="chip on"><input type="checkbox" value="ascii" checked>ASCII記号</label>
+      <label class="chip"><input type="checkbox" value="space">空白</label>
+    </div>
+    <div class="type-actions">
+      <button class="link-btn" id="selAll">すべて選択</button>
+      <button class="link-btn" id="selNone">すべて解除</button>
+    </div>
+
+    <div class="out-grid">
+      <div class="out-box">
+        <div class="out-top">
+          <span class="t">全角への変換結果</span>
+          <button class="copy" data-target="outFull">コピー</button>
+        </div>
+        <div class="result" id="outFull"></div>
+      </div>
+      <div class="out-box">
+        <div class="out-top">
+          <span class="t">半角への変換結果</span>
+          <button class="copy" data-target="outHalf">コピー</button>
+        </div>
+        <div class="result" id="outHalf"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>入力データは<b>端末内のみ</b>で処理されます。</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const src = document.getElementById("src");
+
+  /* ---------------- COUNTER ---------------- */
+  // Array.from で結合文字/絵文字(サロゲートペア)を1文字として数える
+  function countChars(str) {
+    return Array.from(str).length;
+  }
+
+  function updateCount() {
+    const t = src.value;
+    const arr = Array.from(t);
+    const all = arr.length;
+    const noNL = Array.from(t.replace(/\r?\n/g, "")).length;
+    const noSpace = Array.from(t.replace(/\s/g, "")).length;
+    const lines = t.length === 0 ? 0 : t.split(/\r\n|\r|\n/).length;
+    const words = (t.trim().match(/[A-Za-z0-9_]+|[^\sA-Za-z0-9_]/g) || []).length;
+    const bytes = new TextEncoder().encode(t).length;
+
+    setNum("cAll", all);
+    setNum("cNoSpace", noSpace);
+    setNum("cNoNL", noNL);
+    setNum("cLines", lines);
+    setNum("cWords", words);
+    setNum("cBytes", bytes);
+  }
+  function setNum(id, n) {
+    document.getElementById(id).textContent = n.toLocaleString("ja-JP");
+  }
+
+  /* ---------------- CONVERTER ---------------- */
+  // 半角カナ→全角カナ（濁点結合を処理）
+  const HANKAKU_DAKUTEN = {
+    "ｶﾞ":"ガ","ｷﾞ":"ギ","ｸﾞ":"グ","ｹﾞ":"ゲ","ｺﾞ":"ゴ","ｻﾞ":"ザ","ｼﾞ":"ジ","ｽﾞ":"ズ","ｾﾞ":"ゼ","ｿﾞ":"ゾ",
+    "ﾀﾞ":"ダ","ﾁﾞ":"ヂ","ﾂﾞ":"ヅ","ﾃﾞ":"デ","ﾄﾞ":"ド","ﾊﾞ":"バ","ﾋﾞ":"ビ","ﾌﾞ":"ブ","ﾍﾞ":"ベ","ﾎﾞ":"ボ",
+    "ﾊﾟ":"パ","ﾋﾟ":"ピ","ﾌﾟ":"プ","ﾍﾟ":"ペ","ﾎﾟ":"ポ","ｳﾞ":"ヴ"
+  };
+  const HANKAKU_KANA = {
+    "ｱ":"ア","ｲ":"イ","ｳ":"ウ","ｴ":"エ","ｵ":"オ","ｶ":"カ","ｷ":"キ","ｸ":"ク","ｹ":"ケ","ｺ":"コ",
+    "ｻ":"サ","ｼ":"シ","ｽ":"ス","ｾ":"セ","ｿ":"ソ","ﾀ":"タ","ﾁ":"チ","ﾂ":"ツ","ﾃ":"テ","ﾄ":"ト",
+    "ﾅ":"ナ","ﾆ":"ニ","ﾇ":"ヌ","ﾈ":"ネ","ﾉ":"ノ","ﾊ":"ハ","ﾋ":"ヒ","ﾌ":"フ","ﾍ":"ヘ","ﾎ":"ホ",
+    "ﾏ":"マ","ﾐ":"ミ","ﾑ":"ム","ﾒ":"メ","ﾓ":"モ","ﾔ":"ヤ","ﾕ":"ユ","ﾖ":"ヨ",
+    "ﾗ":"ラ","ﾘ":"リ","ﾙ":"ル","ﾚ":"レ","ﾛ":"ロ","ﾜ":"ワ","ｦ":"ヲ","ﾝ":"ン",
+    "ｧ":"ァ","ｨ":"ィ","ｩ":"ゥ","ｪ":"ェ","ｫ":"ォ","ｬ":"ャ","ｭ":"ュ","ｮ":"ョ","ｯ":"ッ",
+    "ｰ":"ー","､":"、","｡":"。","･":"・","｢":"「","｣":"」","ﾞ":"゛","ﾟ":"゜"
+  };
+  // 全角カナ→半角カナ（逆引き）
+  const ZENKAKU_TO_HANKAKU_KANA = {};
+  for (const [h, z] of Object.entries(HANKAKU_DAKUTEN)) ZENKAKU_TO_HANKAKU_KANA[z] = h;
+  for (const [h, z] of Object.entries(HANKAKU_KANA)) ZENKAKU_TO_HANKAKU_KANA[z] = h;
+
+  function getTypes() {
+    const set = new Set();
+    document.querySelectorAll("#types input:checked").forEach(c => set.add(c.value));
+    return set;
+  }
+
+  // ---- 全角へ ----
+  function toFullwidth(text, types) {
+    let out = text;
+    if (types.has("digit")) out = out.replace(/[0-9]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0xFEE0));
+    if (types.has("alpha")) out = out.replace(/[A-Za-z]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0xFEE0));
+    if (types.has("ascii")) out = out.replace(/[!-~]/g, ch => {
+      const c = ch.charCodeAt(0);
+      // 数字・英字は上で処理済み。ここは記号のみ対象にする
+      if ((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A)) return ch;
+      return String.fromCharCode(c + 0xFEE0);
+    });
+    if (types.has("kana")) {
+      // 濁点付き先に処理
+      out = out.replace(/[ｦ-ﾟ]{1,2}/g, m => {
+        if (m.length === 2 && HANKAKU_DAKUTEN[m]) return HANKAKU_DAKUTEN[m];
+        return m;
+      });
+      out = out.replace(/[ｦ-ﾟ]/g, ch => HANKAKU_KANA[ch] || ch);
+    }
+    if (types.has("space")) out = out.replace(/ /g, "\u3000");
+    return out;
+  }
+
+  // ---- 半角へ ----
+  function toHalfwidth(text, types) {
+    let out = text;
+    if (types.has("digit")) out = out.replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+    if (types.has("alpha")) out = out.replace(/[Ａ-Ｚａ-ｚ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+    if (types.has("ascii")) out = out.replace(/[！-～]/g, ch => {
+      const c = ch.charCodeAt(0);
+      const half = c - 0xFEE0;
+      if ((half >= 0x30 && half <= 0x39) || (half >= 0x41 && half <= 0x5A) || (half >= 0x61 && half <= 0x7A)) return ch;
+      return String.fromCharCode(half);
+    });
+    if (types.has("kana")) {
+      out = out.replace(/[\u30A0-\u30FF]/g, ch => ZENKAKU_TO_HANKAKU_KANA[ch] || ch);
+    }
+    if (types.has("space")) out = out.replace(/\u3000/g, " ");
+    return out;
+  }
+
+  function updateConvert() {
+    const t = src.value;
+    const types = getTypes();
+    document.getElementById("outFull").textContent = toFullwidth(t, types);
+    document.getElementById("outHalf").textContent = toHalfwidth(t, types);
+  }
+
+  function updateAll() { updateCount(); updateConvert(); }
+
+  /* ---------------- EVENTS ---------------- */
+  src.addEventListener("input", updateAll);
+
+  document.querySelectorAll("#types .chip").forEach(chip => {
+    const input = chip.querySelector("input");
+    chip.addEventListener("click", e => {
+      // ラベルのデフォルト動作でトグルされるので、状態を反映
+      setTimeout(() => {
+        chip.classList.toggle("on", input.checked);
+        updateConvert();
+      }, 0);
+    });
+  });
+
+  document.getElementById("selAll").addEventListener("click", () => {
+    document.querySelectorAll("#types .chip").forEach(c => {
+      c.querySelector("input").checked = true; c.classList.add("on");
+    });
+    updateConvert();
+  });
+  document.getElementById("selNone").addEventListener("click", () => {
+    document.querySelectorAll("#types .chip").forEach(c => {
+      c.querySelector("input").checked = false; c.classList.remove("on");
+    });
+    updateConvert();
+  });
+
+  document.querySelectorAll(".copy").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const text = document.getElementById(btn.dataset.target).textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "コピー済"; btn.classList.add("done");
+        setTimeout(() => { btn.textContent = "コピー"; btn.classList.remove("done"); }, 1200);
+      } catch (e) {
+        btn.textContent = "失敗";
+        setTimeout(() => { btn.textContent = "コピー"; }, 1200);
+      }
+    });
+  });
+
+  updateAll();
+})();
+</script>
+</body>
+</html>

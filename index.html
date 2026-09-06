@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>テキストツール — 文字数カウント & 全角半角変換</title>
+<title>テキストツール — 文字数カウント & 全角半角・大文字小文字変換</title>
 <style>
   :root {
     --bg: #10131a;
@@ -148,7 +148,7 @@
 <div class="wrap">
   <header>
     <h1>テキストツール</h1>
-    <p class="sub">文字数カウント と 全角半角変換。<b>すべてブラウザ内で処理</b>され、外部へは送信されません。</p>
+    <p class="sub">文字数カウント、全角半角変換、大文字小文字変換。<b>すべてブラウザ内で処理</b>され、外部へは送信されません。</p>
   </header>
 
   <!-- INPUT + COUNT -->
@@ -197,6 +197,43 @@
           <button class="copy" data-target="outHalf">コピー</button>
         </div>
         <div class="result" id="outHalf"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CASE CONVERTER -->
+  <div class="card">
+    <div class="conv-head">
+      <h2>大文字 / 小文字 変換</h2>
+    </div>
+    <div class="out-grid">
+      <div class="out-box">
+        <div class="out-top">
+          <span class="t">すべて大文字</span>
+          <button class="copy" data-target="outUpper">コピー</button>
+        </div>
+        <div class="result" id="outUpper"></div>
+      </div>
+      <div class="out-box">
+        <div class="out-top">
+          <span class="t">すべて小文字</span>
+          <button class="copy" data-target="outLower">コピー</button>
+        </div>
+        <div class="result" id="outLower"></div>
+      </div>
+      <div class="out-box">
+        <div class="out-top">
+          <span class="t">単語の先頭を大文字</span>
+          <button class="copy" data-target="outTitle">コピー</button>
+        </div>
+        <div class="result" id="outTitle"></div>
+      </div>
+      <div class="out-box">
+        <div class="out-top">
+          <span class="t">文の先頭を大文字</span>
+          <button class="copy" data-target="outSentence">コピー</button>
+        </div>
+        <div class="result" id="outSentence"></div>
       </div>
     </div>
   </div>
@@ -305,6 +342,42 @@
     return out;
   }
 
+  /* ---------------- CASE CONVERTER ---------------- */
+  // 半角・全角どちらの英字も toUpperCase / toLowerCase で正しく変換される
+  const LETTER = /[A-Za-z\u{FF21}-\u{FF3A}\u{FF41}-\u{FF5A}]/u;
+
+  // 単語の先頭のみ大文字、それ以外は小文字
+  function toTitleCase(text) {
+    return text.replace(/[A-Za-z\u{FF21}-\u{FF3A}\u{FF41}-\u{FF5A}']+/gu, w =>
+      w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+    );
+  }
+
+  // 文の先頭のみ大文字、それ以外は小文字（. ! ? 。！？ と改行を文の区切りとする）
+  function toSentenceCase(text) {
+    const lower = text.toLowerCase();
+    let atStart = true;
+    let out = "";
+    for (const ch of lower) {
+      if (atStart && LETTER.test(ch)) {
+        out += ch.toUpperCase();
+        atStart = false;
+      } else {
+        out += ch;
+        if (/[.!?。！？\n\r]/.test(ch)) atStart = true;
+      }
+    }
+    return out;
+  }
+
+  function updateCase() {
+    const t = src.value;
+    document.getElementById("outUpper").textContent = t.toUpperCase();
+    document.getElementById("outLower").textContent = t.toLowerCase();
+    document.getElementById("outTitle").textContent = toTitleCase(t);
+    document.getElementById("outSentence").textContent = toSentenceCase(t);
+  }
+
   function updateConvert() {
     const t = src.value;
     const types = getTypes();
@@ -312,7 +385,7 @@
     document.getElementById("outHalf").textContent = toHalfwidth(t, types);
   }
 
-  function updateAll() { updateCount(); updateConvert(); }
+  function updateAll() { updateCount(); updateConvert(); updateCase(); }
 
   /* ---------------- EVENTS ---------------- */
   src.addEventListener("input", updateAll);
